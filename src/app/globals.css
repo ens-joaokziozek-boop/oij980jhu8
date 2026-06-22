@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Paleta quente — "cozinha premium", não Excel cinza */
+  --color-stone: #F5F1EC;
+  --color-paper: #FEFCFA;
+  --color-ink: #1C1410;
+  --color-ink-soft: #705A4E;
+  --color-ink-faint: #B09A8E;
+  --color-line: #E8DDD5;
+
+  /* Marca: injetada por restaurante em runtime — fallback apenas */
+  --color-brand: var(--brand, #E05C2A);
+  --color-brand-foreground: var(--brand-foreground, #FEFCFA);
+  --color-accent: var(--accent, #1A4D3A);
+  --color-accent-foreground: var(--accent-foreground, #F0EDE8);
+
+  --color-success: #1E6B42;
+  --color-danger: #C1392B;
+
+  --font-display: "Fraunces Variable", ui-serif, georgia, serif;
+  --font-body: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+
+  --radius-card: 1.5rem;
+  --radius-sheet: 1.75rem;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 1px 3px rgb(28 20 16 / 0.06), 0 8px 32px -8px rgb(28 20 16 / 0.14);
+  --shadow-lift: 0 2px 8px rgb(28 20 16 / 0.08), 0 16px 48px -12px rgb(28 20 16 / 0.18);
+  --shadow-floating: 0 8px 24px rgb(28 20 16 / 0.12), 0 32px 64px -16px rgb(28 20 16 / 0.28);
+}
+
+.dark {
+  --color-stone: #120E0C;
+  --color-paper: #1D1714;
+  --color-ink: #F2ECE5;
+  --color-ink-soft: #A8917F;
+  --color-ink-faint: #6B5548;
+  --color-line: #2D2520;
+
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.4), 0 8px 32px -8px rgb(0 0 0 / 0.55);
+  --shadow-lift: 0 2px 8px rgb(0 0 0 / 0.5), 0 16px 48px -12px rgb(0 0 0 / 0.65);
+  --shadow-floating: 0 8px 24px rgb(0 0 0 / 0.55), 0 32px 64px -16px rgb(0 0 0 / 0.7);
+}
+
+* { border-color: var(--color-line); }
+
+html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
+
+body {
+  background: var(--color-stone);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--color-brand);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.scroll-no-bar { scrollbar-width: none; -ms-overflow-style: none; }
+.scroll-no-bar::-webkit-scrollbar { display: none; }
+
+/* Borda picotada — assinatura visual da comanda/ticket de cozinha */
+.ticket-edge-bottom {
+  --notch: 12px;
+  mask-image:
+    radial-gradient(circle at var(--notch) bottom, transparent calc(var(--notch) - 0.5px), black calc(var(--notch) + 0.5px)),
+    linear-gradient(black, black);
+  mask-size: calc(var(--notch) * 2) 100%, 100% 100%;
+  mask-repeat: repeat-x, no-repeat;
+  mask-position: bottom, top;
+  mask-composite: intersect;
+  -webkit-mask-image:
+    radial-gradient(circle at var(--notch) bottom, transparent calc(var(--notch) - 0.5px), black calc(var(--notch) + 0.5px)),
+    linear-gradient(black, black);
+  -webkit-mask-size: calc(var(--notch) * 2) 100%, 100% 100%;
+  -webkit-mask-repeat: repeat-x, no-repeat;
+  -webkit-mask-position: bottom, top;
+  -webkit-mask-composite: source-in;
+}
+
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.safe-top { padding-top: env(safe-area-inset-top, 0px); }
+
+/* Overlay gradiente nas imagens dos cards */
+.image-gradient::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 40%,
+    rgb(28 20 16 / 0.65) 100%
+  );
+  border-radius: inherit;
+}

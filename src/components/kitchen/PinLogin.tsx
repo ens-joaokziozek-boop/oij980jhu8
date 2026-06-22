@@ -1,0 +1,182 @@
+"use client";
+
+import { useState } from "react";
+import { Delete, ChefHat, Wallet, UtensilsCrossed, Store } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { LogoMark } from "@/components/brand/LogoMark";
+import { Signature } from "@/components/brand/Signature";
+
+type SessionType = "kitchen" | "financial" | "waiter" | "admin";
+
+const LABELS: Record<SessionType, { title: string; subtitle: string; icon: typeof ChefHat; color: string }> = {
+  kitchen: {
+    title: "Acesso à Cozinha",
+    subtitle: "Digite o PIN para entrar",
+    icon: ChefHat,
+    color: "#E05C2A",
+  },
+  waiter: {
+    title: "Acesso do Garçom",
+    subtitle: "Digite o PIN para entrar",
+    icon: UtensilsCrossed,
+    color: "#3B82F6",
+  },
+  financial: {
+    title: "Painel Financeiro",
+    subtitle: "Digite o PIN para entrar",
+    icon: Wallet,
+    color: "#1A4D3A",
+  },
+  admin: {
+    title: "Gestão de Produtos",
+    subtitle: "Digite o PIN para entrar",
+    icon: Store,
+    color: "#8B5CF6",
+  },
+};
+
+export function PinLogin({
+  slug,
+  type,
+  restaurantName,
+}: {
+  slug: string;
+  type: SessionType;
+  restaurantName: string;
+}) {
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const label = LABELS[type];
+  const MAX = 6;
+
+  function press(digit: string) {
+    if (pin.length >= MAX) return;
+    setError("");
+    setPin((p) => p + digit);
+  }
+
+  function del() {
+    setPin((p) => p.slice(0, -1));
+    setError("");
+  }
+
+  async function submit() {
+    if (pin.length < 1) return;
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug, pin, type }),
+      });
+      if (res.ok) {
+        window.location.reload();
+      } else {
+        const data = await res.json();
+        setError(data.error ?? "PIN incorreto.");
+        setPin("");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
+  const Icon = label.icon;
+
+  return (
+    <div
+      className="flex min-h-screen flex-col items-center justify-center bg-[#0D0B0A] px-6 py-12"
+      style={{ "--brand": label.color } as React.CSSProperties}
+    >
+      <div className="w-full max-w-xs space-y-8">
+        {/* Header */}
+        <div className="space-y-3 text-center">
+          <LogoMark className="mx-auto h-8 w-8" color="#3D332C" />
+          <div
+            className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl"
+            style={{ background: `${label.color}1A` }}
+          >
+            <Icon className="h-6 w-6" style={{ color: label.color }} />
+          </div>
+          <p className="text-sm font-semibold uppercase tracking-widest text-[#6B5548]">
+            {restaurantName}
+          </p>
+          <h1 className="font-display text-2xl font-bold text-[#F2ECE5]">{label.title}</h1>
+          <p className="text-sm text-[#6B5548]">{label.subtitle}</p>
+        </div>
+
+        {/* Indicadores de PIN */}
+        <div className="flex items-center justify-center gap-3">
+          {Array.from({ length: MAX }).map((_, i) => (
+            <div
+              key={i}
+              className={cn(
+                "h-3.5 w-3.5 rounded-full border-2 transition-all duration-150",
+                i < pin.length
+                  ? "border-[var(--brand)] bg-[var(--brand)] scale-110"
+                  : "border-[#33291F] bg-transparent"
+              )}
+            />
+          ))}
+        </div>
+
+        {/* Erro */}
+        {error && (
+          <p className="text-center text-sm font-semibold text-red-400 animate-pulse">{error}</p>
+        )}
+
+        {/* Teclado numérico */}
+        <div className="grid grid-cols-3 gap-3">
+          {KEYS.map((key, i) => {
+            if (key === "") return <div key={i} />;
+            if (key === "⌫") {
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={del}
+                  className="flex h-16 items-center justify-center rounded-2xl bg-[#1D1714] text-[#A8917F] transition active:scale-90 active:bg-[#2A221E]"
+                >
+                  <Delete className="h-5 w-5" />
+                </button>
+              );
+            }
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => press(key)}
+                className="flex h-16 items-center justify-center rounded-2xl bg-[#1D1714] font-display text-xl font-semibold text-[#F2ECE5] transition active:scale-90 active:bg-[#2A221E]"
+              >
+                {key}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Botão de confirmar */}
+        <button
+          type="button"
+          onClick={submit}
+          disabled={pin.length < 1 || loading}
+          className={cn(
+            "w-full rounded-2xl py-4 font-bold text-[#F2ECE5] transition-all duration-200",
+            "disabled:opacity-40 disabled:cursor-not-allowed",
+            "active:scale-[0.98]"
+          )}
+          style={{ background: label.color }}
+        >
+          {loading ? "Verificando..." : "Entrar"}
+        </button>
+
+        <p className="text-center text-xs text-[#33291F]">
+          PIN padrão: <span className="font-mono text-[#6B5548]">1234</span>
+        </p>
+
+        <Signature tone="dark" />
+      </div>
+    </div>
+  );
+}
