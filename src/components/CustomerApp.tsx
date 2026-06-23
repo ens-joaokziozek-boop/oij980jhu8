@@ -21,7 +21,7 @@ import { SettingsSheet } from "@/components/layout/SettingsSheet";
 import { Toaster } from "@/components/ui/Toaster";
 import { useToastStore } from "@/store/toast-store";
 import { useCartStore, useCartLines } from "@/store/cart-store";
-import { buildCartContextKey, computeCartItemCount, computeCartSubtotalCents } from "@/lib/cart";
+import { computeCartItemCount, computeCartSubtotalCents } from "@/lib/cart";
 import { useTranslation } from "@/lib/i18n/useTranslation";
 import { getReadableForeground } from "@/lib/utils";
 import {
@@ -31,6 +31,12 @@ import {
   submitFeedback,
   submitOrder,
 } from "@/lib/api-client";
+import { CustomerGate } from "@/components/CustomerGate";
+import {
+  getTableSession,
+  clearTableSession,
+  type TableSession,
+} from "@/lib/table-session";
 import type { CartLine, MenuCategoryWithItems, MenuItem, OrderRecord, Restaurant, RestaurantTableInfo } from "@/types";
 
 export function CustomerApp({
@@ -45,7 +51,16 @@ export function CustomerApp({
   const { t, text } = useTranslation();
   const pushToast = useToastStore((s) => s.push);
 
-  const contextKey = buildCartContextKey(restaurant.id, table.id);
+  // Sessão do cliente atual nesta mesa.
+  // null = nenhum cliente identificado → exibe o gate de entrada.
+  const [session, setSession] = useState<TableSession | null>(() => {
+    if (typeof window === "undefined") return null;
+    return getTableSession(restaurant.id, table.id);
+  });
+
+  // O contextKey do carrinho usa o sessionId — não mais restaurantId:tableId.
+  // Isso garante que cada cliente tem um carrinho completamente isolado.
+  const contextKey = session?.sessionId ?? `${restaurant.id}:${table.id}:empty`;
   const cartLines = useCartLines(contextKey);
   const { addLine, updateQuantity, removeLine, clearContext } = useCartStore();
 
@@ -163,6 +178,8 @@ export function CustomerApp({
       setBillPending(true);
       setBillSheetOpen(false);
       if (!alreadyExisted) {
+        // Abre avaliação e, após ela ser fechada (ou após timeout), reseta a sessão.
+        // Isso garante que o próximo cliente na mesa verá o gate de nome+CPF.
         setTimeout(() => setFeedbackOpen(true), 1100);
       }
     } catch {
@@ -172,7 +189,17 @@ export function CustomerApp({
     }
   }
 
-  async function handleSubmitFeedback(rating: number, comment: string) {
+  function handleEndSession() {
+    // Limpa a sessão da mesa — próximo cliente começa do zero.
+    clearTableSession(restaurant.id, table.id);
+    clearContext(contextKey);
+    setSession(null);
+    setBillPending(false);
+    setWaiterPending(false);
+    setFeedbackOpen(false);
+  }
+
+  async function handleSubmitFeedbackAndEnd(rating: number, comment: string) {
     try {
       await submitFeedback({
         restaurantId: restaurant.id,
@@ -182,10 +209,24 @@ export function CustomerApp({
         comment: comment || undefined,
       });
       pushToast(t("feedback.thanks"), "success");
-      setFeedbackOpen(false);
     } catch {
-      pushToast(t("errors.genericError"), "error");
+      // Feedback falhou — não bloqueia o encerramento
     }
+    // Sempre encerra a sessão após a avaliação
+    handleEndSession();
+  }
+
+  // ── fim dos handlers de sessão / conta / avaliação ──
+
+  // Gate de sessão — exibido enquanto nenhum cliente estiver identificado nesta mesa
+  if (!session) {
+    return (
+      <CustomerGate
+        restaurant={restaurant}
+        table={table}
+        onEnter={(newSession) => setSession(newSession)}
+      />
+    );
   }
 
   return (
@@ -195,6 +236,7 @@ export function CustomerApp({
       <Header
         restaurant={restaurant}
         table={table}
+        session={session}
         waiterCallPending={waiterPending}
         billRequestPending={billPending}
         onCallWaiter={() => setWaiterDialogOpen(true)}
@@ -280,7 +322,7 @@ export function CustomerApp({
         }}
       />
 
-      <OrderHistorySheet isOpen={historyOpen} onClose={() => setHistoryOpen(false)} restaurantId={restaurant.id} />
+      <OrderHistorySheet isOpen={historyOpen} onClose={() => setHistoryOpen(false)} restaurantId={restaurant.id} tableId={table.id} />
 
       <WaiterCallDialog
         isOpen={waiterDialogOpen}
@@ -296,7 +338,7 @@ export function CustomerApp({
         loading={billLoading}
       />
 
-      <FeedbackSheet isOpen={feedbackOpen} onClose={() => setFeedbackOpen(false)} onSubmit={handleSubmitFeedback} />
+      <FeedbackSheet isOpen={feedbackOpen} onClose={handleEndSession} onSubmit={handleSubmitFeedbackAndEnd} />
 
       <SettingsSheet isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>

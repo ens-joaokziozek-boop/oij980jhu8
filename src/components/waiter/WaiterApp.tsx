@@ -101,12 +101,19 @@ export function WaiterApp({ slug, restaurantName, logoIcon }: { slug: string; re
     });
   }
 
-  async function closeBill(requestId: string) {
+  async function closeBill(requestId: string, tableId: string) {
     setBills((prev) => prev.filter((b) => b.id !== requestId));
+    // Fecha a conta via API de bills
     await fetch(`/api/waiter/bills?slug=${slug}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ requestId }),
+    });
+    // Sinaliza liberação da mesa (o cliente precisará se identificar novamente)
+    await fetch(`/api/waiter/table-reset?slug=${slug}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tableId }),
     });
   }
 
@@ -262,7 +269,7 @@ export function WaiterApp({ slug, restaurantName, logoIcon }: { slug: string; re
                       </span>
                     </div>
                     <button
-                      onClick={() => closeBill(bill.id)}
+                      onClick={() => closeBill(bill.id, bill.tableId)}
                       className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3 text-sm font-bold text-accent-foreground active:scale-[0.97]"
                     >
                       <Check className="h-4 w-4" />

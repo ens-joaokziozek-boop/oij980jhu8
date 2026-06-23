@@ -4,6 +4,9 @@
 
 export type Locale = "pt-BR" | "en" | "es";
 
+// Re-exportação para que componentes possam importar de @/types
+export type { TableSession } from "@/lib/table-session";
+
 export const SUPPORTED_LOCALES: Locale[] = ["pt-BR", "en", "es"];
 
 /** Texto com traduções por idioma. Chaves ausentes recorrem ao fallback. */

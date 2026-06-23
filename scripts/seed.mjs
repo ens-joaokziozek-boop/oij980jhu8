@@ -7,9 +7,22 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-const DB_PATH = process.env.DATABASE_FILE
-  ? join(process.cwd(), process.env.DATABASE_FILE.replace(/^\.\//, ""))
+// Mesma lógica de resolução de caminho do src/lib/db/client.ts
+// (seed e app DEVEM usar exatamente o mesmo arquivo)
+const _rawDbFile = process.env.DATABASE_FILE;
+const DB_PATH = _rawDbFile
+  ? _rawDbFile.startsWith("/")
+    ? _rawDbFile
+    : join(process.cwd(), _rawDbFile.replace(/^\.\//,  ""))
   : join(process.cwd(), "data", "comanda.db");
+
+// Diagnóstico (mesmos logs do client.ts para comparação fácil no Railway)
+console.log("[comanda/seed] ────────────────────────────────────────────");
+console.log("[comanda/seed] NODE_ENV          :", process.env.NODE_ENV ?? "(não definido)");
+console.log("[comanda/seed] process.cwd()     :", process.cwd());
+console.log("[comanda/seed] DATABASE_FILE env :", process.env.DATABASE_FILE ?? "(não definido — padrão)");
+console.log("[comanda/seed] DB_PATH resolvido :", DB_PATH);
+console.log("[comanda/seed] ────────────────────────────────────────────");
 
 function ensureDir(path) {
   const dir = dirname(path);

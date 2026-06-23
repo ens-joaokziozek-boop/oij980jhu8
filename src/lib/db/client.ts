@@ -192,14 +192,28 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
 CREATE INDEX IF NOT EXISTS idx_sessions ON auth_sessions(restaurant_id, type);
 `;
 
-const DB_PATH = process.env.DATABASE_FILE
-  ? join(/*turbopackIgnore: true*/ process.cwd(), process.env.DATABASE_FILE.replace(/^\.\//, ""))
+// ---------------------------------------------------------------------------
+// RESOLUÇÃO DO CAMINHO DO BANCO
+// ---------------------------------------------------------------------------
+// Usa path.resolve() em vez de join(process.cwd(), ...) para garantir que
+// um DATABASE_FILE com caminho absoluto (ex: /data/comanda.db no Railway)
+// seja usado diretamente, sem ser prefixado com cwd().
+//
+// Precedência:
+//   1. DATABASE_FILE absoluto  →  usado como está
+//   2. DATABASE_FILE relativo  →  resolvido a partir de process.cwd()
+//   3. (padrão)                →  <cwd>/data/comanda.db
+const _rawDbFile = process.env.DATABASE_FILE;
+const DB_PATH: string = _rawDbFile
+  ? _rawDbFile.startsWith("/")
+    ? _rawDbFile
+    : join(/*turbopackIgnore: true*/ process.cwd(), _rawDbFile.replace(/^\.\//,  ""))
   : join(/*turbopackIgnore: true*/ process.cwd(), "data", "comanda.db");
 
 let instance: DatabaseSync | null = null;
 
-function ensureDirectory(path: string) {
-  const dir = dirname(path);
+function ensureDirectory(p: string) {
+  const dir = dirname(p);
   if (!existsSync(dir)) {
     mkdirSync(dir, { recursive: true });
   }
@@ -208,9 +222,19 @@ function ensureDirectory(path: string) {
 /**
  * Retorna a instância singleton do banco de dados, criando o arquivo
  * e aplicando o schema na primeira execução.
+ * Emite logs detalhados no console para diagnóstico em produção.
  */
 export function getDb(): DatabaseSync {
   if (instance) return instance;
+
+  // ── Diagnóstico de caminho ──────────────────────────────────────────────
+  console.log("[comanda/db] ────────────────────────────────────────────");
+  console.log("[comanda/db] NODE_ENV          :", process.env.NODE_ENV ?? "(não definido)");
+  console.log("[comanda/db] process.cwd()     :", process.cwd());
+  console.log("[comanda/db] DATABASE_FILE env :", process.env.DATABASE_FILE ?? "(não definido — usando padrão)");
+  console.log("[comanda/db] DB_PATH resolvido :", DB_PATH);
+  console.log("[comanda/db] Arquivo existe?   :", existsSync(DB_PATH) ? "SIM ✓" : "NÃO ✗");
+  // ────────────────────────────────────────────────────────────────────────
 
   ensureDirectory(DB_PATH);
   const db = new DatabaseSync(DB_PATH);
@@ -218,10 +242,7 @@ export function getDb(): DatabaseSync {
   db.exec("PRAGMA foreign_keys = ON;");
   db.exec(SCHEMA_SQL);
 
-  // Rede de segurança para bancos criados por versões anteriores do app
-  // (antes de kitchen_pin/financial_pin/logo_icon/auth_sessions existirem
-  // no schema base acima). Em um banco novo essas instruções são no-ops,
-  // pois as colunas/tabelas já existem — daí o catch silencioso.
+  // Rede de segurança para bancos criados por versões anteriores do app.
   const migrations = [
     "ALTER TABLE restaurants ADD COLUMN kitchen_pin TEXT NOT NULL DEFAULT '1234'",
     "ALTER TABLE restaurants ADD COLUMN financial_pin TEXT NOT NULL DEFAULT '1234'",
@@ -232,10 +253,22 @@ export function getDb(): DatabaseSync {
     try { db.exec(sql); } catch { /* coluna já existe */ }
   }
 
+  // ── Diagnóstico de conteúdo ─────────────────────────────────────────────
+  const countRow = db.prepare("SELECT COUNT(*) AS n FROM restaurants").get() as { n: number };
+  console.log("[comanda/db] Restaurantes no banco:", countRow.n);
+  if (countRow.n === 0) {
+    console.warn("[comanda/db] ⚠  Banco vazio — execute: npm run db:seed");
+  } else {
+    const names = (db.prepare("SELECT name FROM restaurants").all() as { name: string }[])
+      .map((r) => r.name).join(", ");
+    console.log("[comanda/db] Restaurantes:", names);
+  }
+  console.log("[comanda/db] ────────────────────────────────────────────");
+  // ────────────────────────────────────────────────────────────────────────
+
   instance = db;
   return instance;
 }
-
 /** Executa uma função dentro de uma transação SQLite. */
 export function withTransaction<T>(fn: (db: DatabaseSync) => T): T {
   const db = getDb();

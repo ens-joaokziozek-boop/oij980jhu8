@@ -1,3 +1,9 @@
+// IMPORTANTE: força renderização no servidor a cada request (não em build-time).
+// Sem isso, o Next.js pré-renderiza a página durante o build — nesse momento o
+// banco ainda não tem dados (seed ainda não rodou) e o HTML fica cacheado com
+// "Nenhum restaurante cadastrado" para sempre.
+export const dynamic = "force-dynamic";
+
 import { ChefHat, LayoutGrid, QrCode, Store, Wallet } from "lucide-react";
 import { listActiveRestaurants, listTablesForRestaurant } from "@/lib/db/repositories/restaurants";
 import { Wordmark } from "@/components/brand/Wordmark";
@@ -120,7 +126,13 @@ export default function HomePage() {
           <code className="font-mono">1234</code> nos dados de demonstração.
         </p>
 
-        <div className="mt-6">
+        <div className="mt-6 flex flex-col items-center gap-2">
+          <a
+            href="/hub"
+            className="text-[12px] font-medium text-ink-faint transition hover:text-ink-soft"
+          >
+            + Adicionar restaurante
+          </a>
           <Signature />
         </div>
       </div>

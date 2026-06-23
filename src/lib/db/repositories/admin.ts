@@ -246,3 +246,64 @@ export function deleteProduct(productId: string): void {
   const db = getDb();
   db.prepare("DELETE FROM menu_items WHERE id = ?").run(productId);
 }
+
+// ---------------------------------------------------------------------------
+// RESTAURANTES — criação e listagem (para o hub de gestão)
+// ---------------------------------------------------------------------------
+
+export interface RestaurantInput {
+  name: string;
+  slug: string;
+  tagline: string;
+  primaryColor: string;
+  accentColor: string;
+  logoIcon: string | null;
+  serviceFeePct: number;
+  kitchenPin: string;
+  financialPin: string;
+  adminPin: string;
+}
+
+export function createRestaurant(input: RestaurantInput): string {
+  const db = getDb();
+
+  // Valida unicidade do slug
+  const existing = db.prepare("SELECT id FROM restaurants WHERE slug = ?").get(input.slug);
+  if (existing) {
+    throw new AppError(`O slug "${input.slug}" já está em uso.`, 409, "SLUG_TAKEN");
+  }
+
+  const restaurantId = `rest_${randomUUID()}`;
+  db.prepare(`
+    INSERT INTO restaurants (
+      id, slug, name, tagline, logo_emoji, logo_icon,
+      primary_color, accent_color, default_locale,
+      service_fee_pct, kitchen_pin, financial_pin, admin_pin,
+      is_active, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pt-BR', ?, ?, ?, ?, 1, ?)
+  `).run(
+    restaurantId,
+    input.slug,
+    input.name,
+    input.tagline,
+    "🍽️",
+    input.logoIcon,
+    input.primaryColor,
+    input.accentColor,
+    input.serviceFeePct,
+    input.kitchenPin,
+    input.financialPin,
+    input.adminPin,
+    new Date().toISOString()
+  );
+
+  // Cria 4 mesas padrão automaticamente
+  for (let i = 1; i <= 4; i++) {
+    db.prepare(`
+      INSERT INTO restaurant_tables (id, restaurant_id, label, qr_token, capacity, is_active, created_at)
+      VALUES (?, ?, ?, ?, 4, 1, ?)
+    `).run(`table_${randomUUID()}`, restaurantId, `Mesa ${i}`, randomUUID(), new Date().toISOString());
+  }
+
+  return restaurantId;
+}

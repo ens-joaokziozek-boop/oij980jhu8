@@ -1,13 +1,27 @@
+import { getTableSession } from "@/lib/table-session";
+
 const DEVICE_ID_KEY = "comanda_device_id";
 
 /**
- * Retorna um identificador anônimo e persistente do dispositivo/navegador,
- * usado para que o cliente veja o histórico e o status dos próprios
- * pedidos sem precisar criar conta ou fazer login.
+ * Retorna o identificador do dispositivo para a requisição atual.
+ *
+ * Se houver uma sessão de mesa ativa (cliente identificado por nome+CPF),
+ * usa o sessionId como deviceId — garantindo que os pedidos ficam vinculados
+ * à sessão daquele cliente específico, não ao tablet.
+ *
+ * Fallback: ID persistente do browser (comportamento anterior, usado fora
+ * do contexto de mesa ou como segurança se a sessão não existir).
  */
-export function getDeviceId(): string {
+export function getDeviceId(restaurantId?: string, tableId?: string): string {
   if (typeof window === "undefined") return "server";
 
+  // Com contexto de mesa: usa o sessionId do cliente atual
+  if (restaurantId && tableId) {
+    const session = getTableSession(restaurantId, tableId);
+    if (session) return session.sessionId;
+  }
+
+  // Fallback: ID global do dispositivo
   let id = window.localStorage.getItem(DEVICE_ID_KEY);
   if (!id) {
     id = crypto.randomUUID();

@@ -16,10 +16,12 @@ export function OrderHistorySheet({
   isOpen,
   onClose,
   restaurantId,
+  tableId,
 }: {
   isOpen: boolean;
   onClose: () => void;
   restaurantId: string;
+  tableId?: string;
 }) {
   const { t, locale } = useTranslation();
   const [orders, setOrders] = useState<OrderRecord[] | null>(null);
@@ -33,7 +35,7 @@ export function OrderHistorySheet({
 
     async function load() {
       try {
-        const result = await fetchOrderHistory(restaurantId);
+        const result = await fetchOrderHistory(restaurantId, tableId);
         if (!cancelled) {
           setOrders(result);
           setError(false);
